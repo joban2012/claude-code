@@ -1,6 +1,6 @@
 // SCENE 9 — CONCLUSION (8:00–8:45), local time 0..45
 import * as THREE from 'three';
-import { base, sun, hemi, runShots, path, V, ground, surround, P, FX, M, G, mesh, grp, at, rest, walk, idle, setFace, rng, clamp, ss, ease, lerp } from './common.js';
+import { base, sun, hemi, runShots, path, V, ground, surround, P, FX, M, G, mesh, grp, at, rest, walk, idle, setFace, setGrip, reachArm, rng, clamp, ss, ease, lerp } from './common.js';
 import * as C from './cast.js';
 import { lookAtWorld, dogRun } from '../characters.js';
 
@@ -29,6 +29,9 @@ export function outro(ctx) {
   const cast = [C.gongFarmer(), C.knockerUp(), C.leechCollector(), C.groom(), C.turnspitBoy(), C.pureFinder(), C.lamplighter()];
   const dog = C.turnspitDog(); A.add(dog.root);
   cast.forEach((c, i) => { const a = (i - 3) * 0.36; at(c.root, Math.sin(a) * 4.2, 0, -Math.cos(a) * 4.2 + 2.6, -a); A.add(c.root); });
+  A.add(cast[1].props.pole); A.add(cast[6].props.pole);
+  // poles stand upright at their owners' right sides, held by the right hand
+  const uprightPole = (rig, len) => { rig.root.updateMatrixWorld(true); const side = new THREE.Vector3(-0.34, 0, 0.1).applyQuaternion(rig.root.quaternion); const foot = rig.root.position.clone().add(side); foot.y = 0.02; rig.props.pole.userData.set(foot, foot.clone().add(V(0, len, 0)).addScaledVector(side, 0.15)); reachArm(rig, 'R', rig.props.pole.userData.at(1.0), [-0.8, -1, -0.2]); setGrip(rig, 'R', 1); };
   cast[3].props.towel.visible = true;
   const gfL = new THREE.PointLight(0xffa850, 3, 4, 2); A.add(gfL);
 
@@ -51,13 +54,13 @@ export function outro(ctx) {
       const [gf, ku, lc, gr, boy, pf, ll] = cast;
       gf.armR.sh.rotation.x = -0.25; gf.armR.el.rotation.x = -0.5; gf.armL.sh.rotation.x = -0.5; gf.armL.el.rotation.x = -0.4;
       gf.props.lantern.getWorldPosition(gfL.position);
-      const tap = Math.max(0, Math.sin(lt * 5)) ; ku.armR.sh.rotation.x = -2.6 - tap * 0.1; ku.head.rotation.x = -0.3;
+      uprightPole(ku, 4.0); ku.head.rotation.x = -0.1;
       lc.armL.sh.rotation.x = -2.6 + Math.sin(lt * 2) * 0.1; lc.armL.el.rotation.x = -0.3; setFace(lc, { mouth: 'grin' });
       gr.chest.rotation.x = 0.35 + Math.sin(lt * 1.2) * 0.1; gr.armL.sh.rotation.x = -0.9; gr.armL.el.rotation.x = -0.9; setFace(gr, { mouth: 'grin', lid: 0.3 });
       boy.armR.sh.rotation.z = -0.3; boy.armR.sh.rotation.x = -0.9 + Math.sin(lt * 6) * 0.3; setFace(boy, { mouth: 'grin' });
       at(dog.root, boy.root.position.x + 0.7, 0, boy.root.position.z + 0.5, boy.root.rotation.y + 0.5); dogRun(dog, lt * 2, 0.08); dog.tail.rotation.y = Math.sin(lt * 14) * 0.7;
       pf.armR.sh.rotation.z = -0.4; setFace(pf, { mouth: 'smile' });
-      ll.armR.sh.rotation.x = -1.4; ll.armR.el.rotation.x = -0.4; ll.props.flameM.emissiveIntensity = 6 + Math.sin(lt * 14);
+      uprightPole(ll, 2.5); ll.props.flameM.emissiveIntensity = 1.4 + Math.sin(lt * 14) * 0.2;
       if (lt >= 39) { setFace(gf, { mouth: 'smile', lid: 0.25, brow: -0.2 }); lookAtWorld(gf, A.camera.position, ss(39.5, 40.5, lt)); }
       sunL.userData.focus(V(0, 0, 0), 12);
       runShots(shots, lt, A.camera);

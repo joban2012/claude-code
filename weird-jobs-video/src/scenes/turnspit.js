@@ -1,6 +1,6 @@
 // SCENE 6 — THE TURNSPIT (5:05–6:05), local time 0..60
 import * as THREE from 'three';
-import { base, hemi, runShots, path, V, room, P, FX, M, G, mesh, grp, at, rest, walk, idle, setFace, rng, clamp, ss, ease, lerp } from './common.js';
+import { base, hemi, runShots, path, V, room, P, FX, M, G, mesh, grp, at, rest, walk, walkDist, idle, setFace, setGrip, reachArm, rng, clamp, ss, ease, lerp } from './common.js';
 import * as C from './cast.js';
 import { lookAtWorld, dogRun } from '../characters.js';
 
@@ -18,27 +18,25 @@ export function turnspit(ctx) {
   A.add(mesh(G('box', 7.4, 1.0, 1.8), stoneM, 0, 4.6, fpz + 0.9));
   A.add(mesh(G('box', 7.8, 0.25, 2.0), M(0x5a3a22, { tex: ['planks', 3, 1] }), 0, 5.2, fpz + 1.0));
   A.add(mesh(G('box', 5.4, 4.0, 0.2), M(0x1a1008, { rough: 1 }), 0, 2.0, fpz + 0.1));
-  A.add(mesh(G('box', 5.4, 0.3, 1.6), M(0x3a2a20, { tex: ['stone', 2, 1] }), 0, 0.15, fpz + 0.8));
-  const fire = FX.fire({ width: 2.4, intensity: 34, distance: 16, embers: 80, cores: 9, count: 18, shadow: true }); fire.position.set(0, 0.3, fpz + 0.9); A.add(fire); A.reg(fire);
+  A.add(mesh(G('box', 5.4, 0.3, 2.6), M(0x3a2a20, { tex: ['stone', 2, 1] }), 0, 0.15, fpz + 1.3));
+  // glowing coal bed + logs under the roast
+  { const r0 = rng(31); const coals = new THREE.InstancedMesh(G('dodeca', 0.07, 0), new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: 0xff5a10, emissiveIntensity: 1.4, roughness: 0.9 }), 160); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color(); for (let i = 0; i < 160; i++) { const sz = 0.6 + r0() * 0.9; coals.setMatrixAt(i, m4.compose(pp.set((r0() - 0.5) * 2.6, 0.32 + r0() * 0.06, fpz + 1.75 + (r0() - 0.5) * 0.9), q.setFromEuler(new THREE.Euler(r0() * 3, r0() * 3, 0)), sc.set(sz, sz * 0.7, sz))); coals.setColorAt(i, col.setHSL(0.03, 1, 0.1 + r0() * 0.4)); } A.add(coals); }
+  const fire = FX.fire({ width: 1.8, intensity: 14, distance: 12, embers: 45, cores: 6, count: 10, shadow: true }); fire.position.set(0, 0.32, fpz + 1.55); A.add(fire); A.reg(fire);
   const smokeF = FX.smoke(V(0, 3.5, fpz + 0.6), { count: 10, height: 2, size: 0.8, opacity: 0.25, color: 0x3a3a3a, wind: 0 }); A.add(smokeF); A.reg(smokeF);
-  for (let i = 0; i < 6; i++) { const lg = mesh(G('cyl', 0.12, 0.12, 1.4, 8), M(0x2a1a10, { rough: 1 }), -0.8 + i * 0.32, 0.4, fpz + 0.9, { rz: Math.PI / 2, ry: (i - 2.5) * 0.15 }); A.add(lg); }
+  for (let i = 0; i < 6; i++) { const lg = mesh(G('cyl', 0.12, 0.12, 1.4, 8), M(0x2a1a10, { rough: 1 }), -0.8 + i * 0.32, 0.4, fpz + 1.55, { rz: Math.PI / 2, ry: (i - 2.5) * 0.15 }); A.add(lg); lg.add(mesh(G('cyl', 0.1, 0.1, 0.02, 8), new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: 0xff6a1a, emissiveIntensity: 1.2 }), 0, 0.7, 0, { cast: false })); }
   // spit + roast
-  const spitY = 1.35, spitZ = fpz + 1.2;
+  const spitY = 1.35, spitZ = fpz + 1.9; // spit sits forward of the fireplace so the crank is in the open
   A.add(mesh(G('box', 0.15, 1.5, 0.15), M(0x2a2a2a, { metal: 0.8, rough: 0.4 }), -2.3, 0.75, spitZ));
   A.add(mesh(G('box', 0.15, 1.5, 0.15), M(0x2a2a2a, { metal: 0.8, rough: 0.4 }), 2.3, 0.75, spitZ));
   const spit = new THREE.Group(); spit.position.set(0, spitY, spitZ); A.add(spit);
   spit.add(mesh(G('cyl', 0.03, 0.03, 5.0, 8), M(0x3a3a3a, { metal: 1, rough: 0.35 }), 0, 0, 0, { rz: Math.PI / 2 }));
-  const roastM = M(0x7a3410, { rough: 0.55, metal: 0.0 });
-  const roast = new THREE.Group(); spit.add(roast);
-  roast.add(mesh(G('sphere', 0.5, 24, 16), roastM, 0, 0, 0, { s: [1.7, 0.85, 0.9] }));
-  roast.add(mesh(G('sphere', 0.28, 16, 12), roastM, 0.85, 0.05, 0, { s: [1.1, 0.9, 0.9] }));
-  for (const [x, z] of [[-0.5, 0.3], [-0.5, -0.3], [0.5, 0.3], [0.5, -0.3]]) roast.add(mesh(G('cap', 0.08, 0.3, 6, 8), roastM, x, -0.45, z, { rz: 0.4 * Math.sign(x) }));
-  roast.add(mesh(G('sphere', 0.07, 10, 8), M(0xd8302a, { rough: 0.4 }), 1.1, 0.0, 0));
+  const roast = P.roastPig(1.0); spit.add(roast);
+  for (const sx of [-1, 1]) spit.add(mesh(G('cyl', 0.05, 0.05, 0.04, 4), M(0x2a2a2a, { metal: 1 }), sx * 0.95, 0, 0, { rz: Math.PI / 2 })); // spit forks
   const pulley = mesh(G('cyl', 0.22, 0.22, 0.06, 20), M(0x5a4a3a, { tex: ['planks', 0.3, 0.3] }), 2.5, 0, 0, { rz: Math.PI / 2 }); spit.add(pulley);
   const crank = new THREE.Group(); crank.position.set(2.6, 0, 0); spit.add(crank);
   crank.add(mesh(G('box', 0.05, 0.45, 0.05), M(0x3a3a3a, { metal: 1 }), 0, -0.2, 0));
-  crank.add(mesh(G('cyl', 0.03, 0.03, 0.22, 8), M(0x6a4a2a), 0.1, -0.42, 0, { rz: Math.PI / 2 }));
-  const drip = FX.particles({ count: 30, box: [1.4, 1.0, 0.4], center: [0, 0.3, spitZ], mode: 'fall', color: 0xffc060, size: 0.04, opacity: 0.9, additive: true, seed: 19, speed: 1.5 }); A.add(drip); A.reg(drip);
+  const handle = mesh(G('cyl', 0.03, 0.03, 0.22, 8), M(0x6a4a2a), 0.1, -0.42, 0, { rz: Math.PI / 2 }); crank.add(handle);
+  const drip = FX.particles({ count: 26, box: [1.2, 0.9, 0.3], center: [0, 0.35, spitZ], mode: 'fall', color: 0xd8a040, size: 0.03, opacity: 0.8, seed: 19, speed: 1.5 }); // fat drips A.add(drip); A.reg(drip);
   // dog wheel on the right wall, belt to the spit pulley
   const wheel = P.dogWheel(0.95); wheel.position.set(4.6, 2.5, fpz + 0.9); wheel.rotation.y = 0; A.add(wheel);
   A.add(mesh(G('box', 0.3, 0.3, 1.2), M(0x5a3a22, { tex: ['planks', 1, 0.3] }), 4.6, 2.5, fpz + 0.5));
@@ -54,6 +52,9 @@ export function turnspit(ctx) {
   const pots = new THREE.Group();
   pots.add(mesh(G('box', 6, 0.08, 0.08), M(0x3a3a3a, { metal: 0.8 }), 0, 0, 0));
   for (let i = 0; i < 9; i++) { const p = P.copperPot(0.9 + (i % 3) * 0.2); p.position.set(-2.6 + i * 0.65, -0.55, 0); p.rotation.x = Math.PI; pots.add(mesh(G('cyl', 0.01, 0.01, 0.3, 4), M(0x3a3a3a), -2.6 + i * 0.65, -0.15, 0)); pots.add(p); }
+  for (const x of [-3, 3]) { pots.add(mesh(G('cyl', 0.012, 0.012, 2.3, 4), M(0x2a2a2a, { metal: 0.8 }), x, 1.15, 0)); for (let k = 0; k < 9; k++) pots.add(mesh(G('torus', 0.03, 0.008, 4, 8), M(0x2a2a2a, { metal: 0.8 }), x, 0.12 + k * 0.25, 0, { ry: k * 1.57, cast: false })); } // chains to the ceiling beam
+  pots.add(mesh(G('box', 7, 0.3, 0.3), M(0x3a2414, { tex: ['planks', 3, 0.2] }), 0, 2.4, 0)); // ceiling beam
+  for (let i = 0; i < 9; i++) pots.add(mesh(G('torus', 0.025, 0.006, 4, 8), M(0x2a2a2a, { metal: 0.8 }), -2.6 + i * 0.65, -0.02, 0, { cast: false })); // S-hooks
   pots.position.set(-3, 4.6, -1.5); A.add(pots);
   const t1 = P.table(3.6, 1.2, 0.9); at(t1, -4, 0, 0.5); A.add(t1);
   const t2 = P.table(3.0, 1.1, 0.9); at(t2, 1.5, 0, 2.2); A.add(t2);
@@ -102,27 +103,28 @@ export function turnspit(ctx) {
       cooks.forEach((c, i) => {
         rest(c);
         if (i < 2) { at(c.root, -4.6 + i * 1.3, 0, 1.45, Math.PI); c.chest.rotation.x = 0.25; c.armR.sh.rotation.x = -1.0 + Math.abs(Math.sin(lt * 7 + i)) * -0.4; c.armR.el.rotation.x = -0.8; c.armL.sh.rotation.x = -0.9; c.armL.el.rotation.x = -0.7; setFace(c, { mouth: 'smile', lid: 0.2 }); }
-        else { const x = Math.sin(lt * 0.25) * 4; at(c.root, x, 0, 3.6, Math.cos(lt * 0.25) > 0 ? Math.PI / 2 : -Math.PI / 2); walk(c, lt * 4, 0.8); c.armL.sh.rotation.x = -1.2; c.armR.sh.rotation.x = -1.2; }
+        else { const u = lt * 0.25, x = Math.sin(u) * 4; const tv = 4 * (2 * Math.floor(u / Math.PI) + ((u % Math.PI) < Math.PI / 2 ? Math.sin(u % Math.PI) : 2 - Math.sin(u % Math.PI))); at(c.root, x, 0, 3.6, Math.cos(u) > 0 ? Math.PI / 2 : -Math.PI / 2); walkDist(c, tv, 0.8 * Math.min(1, Math.abs(Math.cos(u)) * 3)); c.armL.sh.rotation.x = -1.2; c.armR.sh.rotation.x = -1.2; setGrip(c, 'L', 0.8); setGrip(c, 'R', 0.8); }
         idle(c, lt + i, 0.5);
       });
       // boy at the crank
       rest(boy);
-      const cx = 2.6 + 0.0, cWorld = V(2.6 + 0.1, spitY - 0.42 * Math.cos(spin), spitZ - 0.42 * Math.sin(spin) * -1);
       crank.rotation.x = 0;
       if (lt < 44.5) {
-        at(boy.root, 3.05, 0, spitZ + 0.55, -Math.PI / 2 - 0.35);
-        const a = spin;
-        boy.armR.sh.rotation.x = -1.1 + Math.sin(a) * 0.45; boy.armR.el.rotation.x = -0.5 + Math.cos(a) * 0.3;
-        boy.armL.sh.rotation.x = -1.0 + Math.sin(a) * 0.45; boy.armL.el.rotation.x = -0.6 + Math.cos(a) * 0.3;
-        boy.chest.rotation.x = 0.25 + Math.sin(a) * 0.05;
+        // standing beside the pillar (in the open), both hands on the crank handle; arms follow it round
+        at(boy.root, 3.18, 0, spitZ + 0.78, -2.45);
+        boy.chest.rotation.x = 0.18;
+        A.scene.updateMatrixWorld(true);
+        const hp = handle.getWorldPosition(new THREE.Vector3());
+        reachArm(boy, 'R', hp.clone().add(V(0.06, 0, 0)), [-0.5, -1, 0.5]); reachArm(boy, 'L', hp.clone().add(V(-0.06, 0, 0)), [0.5, -1, 0.5]);
+        setGrip(boy, 'R', 1); setGrip(boy, 'L', 1);
         const sigh = ss(32, 32.5, lt) * (1 - ss(33.5, 34.5, lt));
         setFace(boy, { lid: 0.55 + sigh * 0.3, brow: -0.7, mouth: sigh > 0.3 ? 'o' : 'frown' });
         boy.head.rotation.x = 0.1 + sigh * 0.2;
         if (lt > 30 && lt < 38) lookAtWorld(boy, A.camera.position, 0.5);
       } else {
         const off = ease.inOut(clamp((lt - 44.5) / 3));
-        at(boy.root, lerp(3.05, 6.0, off), 0, spitZ + lerp(0.55, 2.0, off), lerp(-Math.PI / 2, 0.4, off));
-        if (lt < 47.5) walk(boy, lt * 5, 0.8);
+        at(boy.root, lerp(3.18, 6.0, off), 0, spitZ + lerp(0.78, 2.0, off), lerp(-2.45, 0.4, off));
+        if (lt < 47.5) walkDist(boy, off * 3.1, 0.8 * (1 - off * 0.5));
         setFace(boy, { mouth: 'grin', lid: 0 });
         boy.armL.sh.rotation.z = 0.5; boy.armR.sh.rotation.z = -0.5;
       }

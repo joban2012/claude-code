@@ -1,6 +1,6 @@
 // SCENE 5 — THE GROOM OF THE STOOL (3:55–5:05), local time 0..70
 import * as THREE from 'three';
-import { base, sun, hemi, runShots, path, V, ground, surround, P, FX, M, G, mesh, grp, at, rest, walk, idle, setFace, rng, clamp, ss, ease, lerp } from './common.js';
+import { crowdLoops, setGrip, walkDist, base, sun, hemi, runShots, path, V, ground, surround, P, FX, M, G, mesh, grp, at, rest, walk, idle, setFace, rng, clamp, ss, ease, lerp } from './common.js';
 import * as C from './cast.js';
 import { lookAtWorld } from '../characters.js';
 
@@ -11,26 +11,31 @@ export function groom(ctx) {
   const sunL = sun(A.scene, { color: 0xfff0d8, intensity: 3.4, dir: [0.5, 0.8, 0.9], size: 45 });
   hemi(A.scene, 0xa8c8ff, 0x6a5a40, 1.0);
   A.add(surround({ seed: 9, inner: 75, trees: 2800 }));
-  const pal = P.palace(); at(pal, 0, 0, -10); A.add(pal);
+  const pal = P.grandPalace(); at(pal, 0, 0, -16); A.add(pal);
   const flags = [];
-  for (const x of [-15, -6, 6, 15]) { const f = P.flag(x % 2 ? 0xc0182a : 0x1a3a8a, 3); f.position.set(x, 21.5, -4.5 - (Math.abs(x) > 10 ? 0.5 : 0)); f.scale.setScalar(1.2); A.add(f); A.reg(f); flags.push(f); }
-  // courtyard: gravel paths, hedges, fountain
-  A.add(mesh(G('plane', 60, 50), M(0xe8dcc0, { tex: ['cobble', 18, 15], rough: 0.85 }), 0, 0.02, 20, { rx: -Math.PI / 2, cast: false }));
-  const hedgeM = M(0x3a6a2a, { rough: 0.95, tex: ['grass', 2, 1] });
-  const hedges = new THREE.Group();
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { hedges.add(mesh(G('box', 8, 1.2, 1.2), hedgeM, s * (7 + i * 0.0), 0.6, 10 + i * 9)); hedges.add(mesh(G('box', 1.2, 1.2, 7), hedgeM, s * 11, 0.6, 14 + i * 9)); }
-  for (let i = 0; i < 14; i++) { const sx = i % 2 ? 1 : -1; hedges.add(mesh(G('sphere', 0.8, 14, 10), hedgeM, sx * 4.5, 1.6, 6 + Math.floor(i / 2) * 5)); hedges.add(mesh(G('cyl', 0.5, 0.6, 0.8, 12), M(0xc8b8a0, { tex: ['stone', 1, 0.3] }), sx * 4.5, 0.4, 6 + Math.floor(i / 2) * 5)); }
-  A.add(hedges);
-  const fount = new THREE.Group();
-  fount.add(mesh(G('cyl', 3.2, 3.4, 0.8, 32), M(0xd8cbb0, { tex: ['stone', 4, 0.5] }), 0, 0.4, 0));
-  const fw = FX.water(6, 6, { color: 0x4a8aa0, opacity: 0.9, rep: 1, rep2: 1 }); fw.geometry = new THREE.CircleGeometry(3.0, 32); fw.position.y = 0.72; fount.add(fw); A.reg(fw);
-  fount.add(mesh(G('cyl', 0.3, 0.5, 2.5, 16), M(0xd8cbb0, { tex: ['marble', 1, 1] }), 0, 1.6, 0));
-  fount.add(mesh(G('cyl', 1.2, 0.4, 0.4, 24), M(0xd8cbb0, { tex: ['marble', 1, 1] }), 0, 2.9, 0));
-  const spray = FX.particles({ count: 120, box: [0.6, 2.2, 0.6], center: [0, 2.9, 0], mode: 'rise', color: 0xe8f8ff, size: 0.07, opacity: 0.7, seed: 14, speed: 1.4 }); fount.add(spray); A.reg(spray);
-  at(fount, 0, 0, 18); A.add(fount);
+  pal.userData.flagTops.forEach((tp, i) => { const f = P.flag(i % 2 ? 0xc0182a : 0x1a3a8a, 3); f.position.copy(tp).add(pal.position).add(V(0, -2.2, 0)); f.scale.setScalar(1.4); A.add(f); A.reg(f); flags.push(f); });
+  const gateZ = pal.position.z + pal.userData.gateZ;
+  // formal garden: gravel parterre with stone edging, central axis to the fountain
+  A.add(mesh(G('plane', 70, 52), M(0xffffff, { tex: ['gravel', 24, 18], rough: 0.9 }), 0, 0.02, 30, { rx: -Math.PI / 2, cast: false }));
+  const edgeM = M(0xb8aa90, { tex: ['stone', 6, 0.2] });
+  for (const sx of [-1, 1]) A.add(mesh(G('box', 0.25, 0.14, 46), edgeM, sx * 2.4, 0.07, 30));
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const z0 = 11 + i * 12;
+    for (const [w, d, x, z] of [[9, 0.9, sx * 7.4, z0], [9, 0.9, sx * 7.4, z0 + 8], [0.9, 8, sx * 3.35, z0 + 4], [0.9, 8, sx * 11.45, z0 + 4]]) { const h = P.hedge(Math.max(w, d), 1.1, Math.min(w, d), i * 10 + (sx > 0 ? 3 : 7) + w); at(h, x, 0.02, z, d > w ? Math.PI / 2 : 0); A.add(h); }
+    const fb = P.flowerBed(6.2, 3.0, i + (sx > 0 ? 4 : 1)); at(fb, sx * 7.4, 0.02, z0 + 4); A.add(fb);
+    for (const dz of [1.3, 6.7]) { const rb = P.roseBush(i * 5 + dz * 3 + (sx > 0 ? 1 : 0), [0xc8203a, 0xe86080, 0xd84050][i]); at(rb, sx * 4.4, 0.02, z0 + dz); A.add(rb); }
+  }
+  const kinds = ['cone', 'spiral', 'ball', 'tiers'];
+  for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) { const tp = P.topiary(kinds[i % 4], i); at(tp, sx * 1.75, 0.02, 7 + i * 5.5); A.add(tp); }
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const b = P.bench(); at(b, sx * 13.4, 0.02, 15 + i * 12, sx > 0 ? -Math.PI / 2 : Math.PI / 2); A.add(b); }
+  const fount = P.grandFountain(); at(fount, 0, 0.02, 25); A.add(fount); A.reg(fount);
   const guards = [];
-  for (const x of [-2.6, 2.6]) { const g = C.councillor(x > 0 ? 1 : 2); A.add(g.root); at(g.root, x, 0, -3.8, 0); guards.push(g); const pike = mesh(G('cyl', 0.02, 0.02, 2.6, 6), M(0x6a4a2a), 0, 0.4, 0); pike.add(mesh(G('cone', 0.06, 0.3, 6), M(0xc0c0c8, { metal: 1, rough: 0.3 }), 0, 1.4, 0)); g.armR.hand.add(pike); }
-  const strollers = []; for (let i = 0; i < 8; i++) { const c = C.councillor(i); A.add(c.root); strollers.push(c); }
+  for (const x of [-3.4, 3.4]) { const g = C.councillor(x > 0 ? 1 : 2); A.add(g.root); at(g.root, x, 0, gateZ + 8.6, 0); guards.push(g); const pike = mesh(G('cyl', 0.02, 0.02, 2.6, 6), M(0x6a4a2a), 0, 0.4, 0.02); pike.add(mesh(G('cone', 0.06, 0.3, 6), M(0xc0c0c8, { metal: 1, rough: 0.3 }), 0, 1.4, 0)); g.armR.hand.add(pike); }
+  // courtiers stroll on separate loops between the parterres (never crossing)
+  crowdLoops((o) => A.add(o), (o) => A.reg(o), [
+    { a0: 8, a1: 46, l1: -12.6, l2: -13.4, axis: 'z', n: 2 }, { a0: 8, a1: 46, l1: 12.6, l2: 13.4, axis: 'z', n: 2 },
+    { a0: -10, a1: 10, l1: 48, l2: 48.9, axis: 'x', n: 2 },
+  ], { era: 'tudor', seed: 900, speed: 0.8 });
 
   // ===== Great hall (throne + council) =====
   const B = base(ctx, { bg: 0x1a1008, env: 0.45 });
@@ -54,6 +59,10 @@ export function groom(ctx) {
   // dais + throne
   B.add(mesh(G('box', 7, 0.5, 4), M(0xd8cbb0, { tex: ['marble', 2, 1] }), 0, 0.25, -HD / 2 + 2.5));
   B.add(mesh(G('box', 5, 0.3, 3), M(0x9a1424, { tex: ['fabric', 2, 2] }), 0, 0.62, -HD / 2 + 2.5));
+  B.add(mesh(G('box', 7, 0.25, 0.45), M(0xd8cbb0, { tex: ['marble', 2, 0.2] }), 0, 0.125, -HD / 2 + 4.5 + 0.225)); // step up to the dais
+  // floor height under any point: hall floor, step, dais, carpet on the dais
+  const daisZ = -HD / 2 + 2.5;
+  const groundAt = (x, z) => (Math.abs(x) < 2.5 && Math.abs(z - daisZ) < 1.5 ? 0.77 : Math.abs(x) < 3.5 && Math.abs(z - daisZ) < 2 ? 0.5 : Math.abs(x) < 3.5 && z >= daisZ + 2 && z < daisZ + 2.45 ? 0.25 : 0);
   const thr = P.throne(); at(thr, 0, 0.75, -HD / 2 + 2.2); B.add(thr);
   for (const s of [-1, 1]) { const b = P.banner(s > 0 ? 0x8a1424 : 0x1a2a6a, 1.6, 5); b.position.set(s * 2.8, 7.6, -HD / 2 + 0.1); B.add(b); }
   const crest = mesh(G('circle', 1.2, 6), M(0xe0b040, { metal: 1, rough: 0.25 }), 0, 6.6, -HD / 2 + 0.06, { cast: false }); B.add(crest);
@@ -78,14 +87,14 @@ export function groom(ctx) {
   const throneZ = -HD / 2 + 2.2;
 
   const shotsA = [
-    { a: 0, b: 13, cam: path([[0, 1.6, 44], [0, 4, 34], [6, 11, 26]], [[0, 3, 20], [0, 6, 0], [0, 9, -8]], 42) },
+    { a: 0, b: 13, cam: path([[0, 1.7, 50], [0, 4.5, 40], [9, 14, 31]], [[0, 3, 24], [0, 8, 0], [0, 12, -12]], 42) },
   ];
   const shotsB = [
     { a: 13, b: 22.5, cam: path([[0, 2.2, 10], [0, 2.4, 2], [1.2, 2.6, -4]], [[0, 2.4, throneZ], [0, 2.3, throneZ], [0, 2.0, throneZ]], 36) },
     { a: 22.5, b: 27, cam: (u, s) => ({ pos: V(lerp(2.8, 2.2, ease.out(clamp(s / 0.4))), 1.85, lerp(throneZ + 5.5, throneZ + 3.6, ease.out(clamp(s / 0.4)))), look: V(1.4, 1.75, throneZ + 1.6), fov: lerp(36, 26, ease.out(clamp(s / 0.4))) }), ease: (u) => u },
     { a: 27, b: 43, cam: path([[-3.5, 1.8, throneZ + 7], [-2.6, 1.6, throneZ + 5], [-1.8, 1.5, throneZ + 4.2]], [[0.5, 1.4, throneZ + 1.2], [0.6, 1.3, throneZ + 1.2], [0.8, 1.4, throneZ + 1.4]], 36) },
     { a: 43, b: 56, cam: path([[-5, 3.6, 3.5], [-3.2, 2.6, 5.2], [-1.6, 2.0, 6.0]], [[0, 1.2, 9], [0, 1.3, 9], [0.4, 1.6, 8.6]], 38) },
-    { a: 56, b: 70, cam: (u, s) => { const k = ease.inOut(clamp(s / 5)); const h = gr.head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.12, 0)); const d = lerp(3.0, 1.2, k), sx = Math.sin(0.3), sz = Math.cos(0.3); return { pos: V(h.x + sx * d - 0.25 * (1 - k), h.y + lerp(0.25, 0.04, k), h.z + sz * d), look: h, fov: lerp(36, 26, k) }; }, ease: (u) => u },
+    { a: 56, b: 70, cam: (u, s) => { const k = ease.inOut(clamp(s / 5)); const h = gr.head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.12, 0)); const d = lerp(3.2, 1.65, k), sx = Math.sin(0.3), sz = Math.cos(0.3); return { pos: V(h.x + sx * d - 0.25 * (1 - k), h.y + lerp(0.25, 0.04, k), h.z + sz * d), look: h, fov: lerp(36, 26, k) }; }, ease: (u) => u },
   ];
 
   return {
@@ -95,8 +104,8 @@ export function groom(ctx) {
       if (lt < 13) {
         A.tick(lt);
         guards.forEach((g, i) => { rest(g); g.armR.sh.rotation.x = -0.3; g.armR.el.rotation.x = -1.2; idle(g, lt + i, 0.4); });
-        strollers.forEach((c, i) => { const a = lt * 0.05 + i * 0.8; at(c.root, Math.cos(a) * (7 + i % 3), 0, 18 + Math.sin(a) * (7 + i % 3), -a); rest(c); walk(c, lt * 3.4 + i, 0.6); });
-        sunL.userData.focus(V(0, 0, 10), 40);
+        
+        sunL.userData.focus(V(0, 0, 14), 45);
         runShots(shotsA, lt, A.camera);
         return { fade: ss(12.6, 13, lt) };
       }
@@ -107,9 +116,9 @@ export function groom(ctx) {
       const council = lt >= 43 && lt < 56;
       if (!council && lt < 56) {
         const standing = lt >= 33 && lt < 43;
-        at(king.root, 0, 0.75, throneZ + 0.25, 0);
+        at(king.root, 0, 0.75, throneZ + 0.25, 0); // seated on the throne (seat on the carpet)
         if (!standing) { king.hips.position.y = 0.52 + 0.9 * 0 + 0.0; king.hips.position.y = 0.55; king.legL.hip.rotation.x = -1.45; king.legR.hip.rotation.x = -1.45; king.legL.knee.rotation.x = 1.45; king.legR.knee.rotation.x = 1.45; king.armL.sh.rotation.x = -0.6; king.armR.sh.rotation.x = -0.6; king.armL.el.rotation.x = -0.4; king.armR.el.rotation.x = -0.4; }
-        else { king.root.position.z = throneZ + 0.9; king.armR.sh.rotation.x = -0.9; king.armR.sh.rotation.z = -0.4; king.armR.el.rotation.x = -0.6; }
+        else { king.root.position.z = throneZ + 0.9; king.root.position.y = groundAt(0, throneZ + 0.9); king.armR.sh.rotation.x = -0.9; king.armR.sh.rotation.z = -0.4; king.armR.el.rotation.x = -0.6; }
         setFace(king, { lid: 0.35, brow: 0.1, mouth: standing ? 'grin' : 'flat' });
         lookAtWorld(king, standing ? gr.head.getWorldPosition(new THREE.Vector3()) : V(0, 1.8, 5), 0.6);
       } else {
@@ -121,12 +130,12 @@ export function groom(ctx) {
       }
       // groom
       rest(gr); gr.props.towel.visible = false;
-      if (lt < 27) { at(gr.root, 1.5, 0.75, throneZ + 1.5, -0.6); gr.armL.sh.rotation.x = -0.2; const sm = ss(22.6, 23.0, lt); setFace(gr, { mouth: sm > 0.5 ? 'grin' : 'smile', brow: -0.3 * sm, browY: sm, lid: 0.15 }); if (sm > 0) lookAtWorld(gr, B.camera.position, sm); idle(gr, lt); }
+      if (lt < 27) { at(gr.root, 1.5, groundAt(1.5, throneZ + 1.5), throneZ + 1.5, -0.6); gr.armL.sh.rotation.x = -0.2; const sm = ss(22.6, 23.0, lt); setFace(gr, { mouth: sm > 0.5 ? 'grin' : 'smile', brow: -0.3 * sm, browY: sm, lid: 0.15 }); if (sm > 0) lookAtWorld(gr, B.camera.position, sm); idle(gr, lt); }
       else if (lt < 43) {
         const appr = ease.inOut(clamp((lt - 27) / 4));
-        at(gr.root, lerp(3.4, 0.9, appr), 0.75, throneZ + lerp(3.8, 1.9, appr), lerp(-2.4, -2.4, appr) + Math.PI * 0);
+        { const gx = lerp(3.0, 0.9, appr), gz = throneZ + lerp(3.8, 1.9, appr); at(gr.root, gx, groundAt(gx, gz), gz, 0); }
         gr.root.rotation.y = lerp(-0.9, -2.6, appr) + Math.PI;
-        if (lt < 31) walk(gr, lt * 4.5, 1 - appr);
+        if (lt < 31) walkDist(gr, appr * 2.85, 1 - appr);
         gr.props.towel.visible = true;
         const bow = ss(31, 32, lt) * (1 - ss(41, 42.5, lt));
         gr.chest.rotation.x = bow * 0.55; gr.armL.sh.rotation.x = -0.9 - bow * 0.3; gr.armL.el.rotation.x = -0.9; gr.armR.sh.rotation.x = -0.4 - bow * 0.4; gr.armR.sh.rotation.z = -0.3;

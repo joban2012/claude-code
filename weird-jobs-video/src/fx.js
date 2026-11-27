@@ -22,8 +22,8 @@ export function sky(o = {}) {
         vec3 c = y>0. ? mix(mid, top, pow(clamp(y,0.,1.),0.6)) : mix(mid, bot, clamp(-y*4.,0.,1.));
         c = mix(c, bot, smoothstep(0.12, -0.02, y)*0.6);
         float sd = max(dot(d, sunDir), 0.);
-        c += sunCol * pow(sd, 8.) * glow + sunCol * pow(sd, 64.) * glow * 1.5;
-        c += sunCol * smoothstep(1.-sunSize*0.002-0.0004, 1.-sunSize*0.002, sd) * 6. * step(0.0001,sunSize);
+        c += sunCol * pow(sd, 8.) * glow * 0.6 + sunCol * pow(sd, 64.) * glow * 0.7;
+        c += sunCol * smoothstep(1.-sunSize*0.002-0.0004, 1.-sunSize*0.002, sd) * 1.6 * step(0.0001,sunSize);
         if (stars > 0.) { vec2 sp = vec2(atan(d.z,d.x)*80., d.y*160.); vec2 ip=floor(sp); float s=h(ip); float tw=0.6+0.4*sin(time*2.+s*40.);
           float st = step(0.985, s) * smoothstep(0.5, 0.0, length(fract(sp)-0.5)) * tw; c += vec3(st) * stars * smoothstep(0.05, 0.3, y); }
         if (clouds > 0. && y > 0.) { vec2 cp = d.xz / (y + 0.15) * 1.6 + vec2(time*0.01, 0.); float cl = smoothstep(0.45, 0.8, fb(cp));
@@ -131,11 +131,11 @@ export function fire(o = {}) {
     g.add(s); flames.push(s);
   }
   // solid flame cores for silhouette
-  const coreM = glowMat(0xff7a20, 4);
+  const coreM = glowMat(0xff7a20, 1.6);
   const cores = [];
-  for (let i = 0; i < (o.cores ?? 5); i++) { const c = mesh(G('cone', 0.12 * w, 0.6 * w, 8), coreM, (r() - 0.5) * w * 0.8, 0.3 * w, (r() - 0.5) * w * 0.3, { cast: false }); c.userData.p = r(); g.add(c); cores.push(c); }
+  for (let i = 0; i < (o.cores ?? 5); i++) { const c = mesh(G('cone', 0.08 * w, 0.42 * w, 8), coreM, (r() - 0.5) * w * 0.8, 0.3 * w, (r() - 0.5) * w * 0.3, { cast: false }); c.userData.p = r(); g.add(c); cores.push(c); }
   let light = null;
-  if (o.light !== false) { light = new THREE.PointLight(0xff8a3a, o.intensity ?? 30, o.distance ?? 12, 1.6); light.position.y = 0.6 * w; light.castShadow = !!o.shadow; if (light.castShadow) { light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.002; } g.add(light); }
+  if (o.light !== false) { light = new THREE.PointLight(0xff8a3a, o.intensity ?? 30, o.distance ?? 12, 1.6); light.position.y = 0.6 * w; light.castShadow = !!o.shadow; if (light.castShadow) { light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.003; light.shadow.normalBias = 0.04; } g.add(light); }
   const embers = particles({ count: o.embers ?? 40, box: [w, 2.5 * w, w * 0.5], center: [0, 0.2, 0], mode: 'ember', color: 0xffa040, size: 0.04 * w, speed: 1.2, additive: true, seed: o.seed ?? 3 });
   g.add(embers);
   g.userData.update = (t) => {
@@ -145,7 +145,7 @@ export function fire(o = {}) {
       s.position.set((a - 0.5) * w * 0.8 + Math.sin(t * 7 + c * 9) * 0.05 * w, life * 0.9 * w, (c - 0.5) * w * 0.3);
       const sc = (0.55 - life * 0.4) * w * (0.8 + a * 0.6);
       s.scale.set(sc, sc * 1.3, 1);
-      s.material.opacity = (1 - life) * 0.9;
+      s.material.opacity = (1 - life) * 0.42;
     });
     cores.forEach((c, i) => { const f = 0.8 + 0.3 * Math.sin(t * 11 + c.userData.p * 20) + 0.15 * noise1(t * 6 + i); c.scale.set(1, f, 1); c.position.y = 0.3 * w * f; });
     if (light) light.intensity = (o.intensity ?? 30) * (0.85 + 0.15 * fbm1(t * 5));

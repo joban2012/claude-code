@@ -1,6 +1,6 @@
 // SCENE 2 — THE GONG FARMER (0:50–1:55), local time 0..65
 import * as THREE from 'three';
-import { base, sun, hemi, runShots, path, V, medievalTown, room, ground, P, FX, M, G, mesh, grp, at, rest, walk, idle, setFace, rng, clamp, ss, ease, lerp, surround } from './common.js';
+import { base, sun, hemi, runShots, path, V, medievalTown, room, ground, P, FX, M, G, mesh, grp, at, rest, walk, walkDist, idle, setFace, setGrip, reachArm, rng, clamp, ss, ease, lerp, surround } from './common.js';
 import * as C from './cast.js';
 import { makeFly, lookAtWorld } from '../characters.js';
 
@@ -18,7 +18,7 @@ export function gong(ctx) {
   const mist = FX.fogBank({ count: 40, color: 0x40507a, opacity: 0.18, box: [120, 1.5, 120], size: 12, y: 0.5 }); A.add(mist); A.reg(mist);
   // hero, cart and barrels on the main street
   const gf = C.gongFarmer(); A.add(gf.root);
-  const lanL = new THREE.PointLight(0xffa850, 7, 9, 1.8); lanL.castShadow = true; lanL.shadow.mapSize.set(512, 512); lanL.shadow.bias = -0.003; A.add(lanL);
+  const lanL = new THREE.PointLight(0xffa850, 7, 9, 1.8); lanL.castShadow = true; lanL.shadow.mapSize.set(512, 512); lanL.shadow.bias = -0.004; lanL.shadow.normalBias = 0.04; A.add(lanL);
   const cart = P.cart(); at(cart, 2.2, 0, 24, Math.PI); A.add(cart);
   const barrels = []; for (let i = 0; i < 3; i++) { const b = P.barrel(0.75); b.position.set(-0.35 + (i % 2) * 0.7, 0.64, -0.5 + i * 0.5); cart.add(b); barrels.push(b); }
   const bucketH = P.bucket(0x4a3018); A.add(bucketH);
@@ -37,10 +37,8 @@ export function gong(ctx) {
   const tbl = P.table(1.8, 0.9); at(tbl, 1.2, 0, -0.8); I.add(tbl);
   const cnd = P.candle(2); cnd.position.set(1.2, 0.84, -0.8); I.add(cnd);
   [P.stool(), P.stool()].forEach((s, i) => { at(s, 0.6 + i * 1.2, 0, 0, 0); I.add(s); });
-  const bd = P.bed(); at(bd, 2.6, 0, -1.6, -Math.PI / 2); I.add(bd);
-  const sl = C.sleeper(); const slG = new THREE.Group(); sl.root.rotation.x = -Math.PI / 2; slG.add(sl.root); slG.position.set(2.6, 0.82, -1.6 + 0.95); slG.rotation.y = -Math.PI / 2; I.add(slG);
-  sl.root.position.set(0, 0, 0); slG.position.set(2.6 - 0.95, 0.82, -1.6);
-  setFace(sl, { lid: 1, mouth: 'o' });
+  const bws = C.bedWithSleeper(); at(bws.group, 2.4, 0, -1.6, -Math.PI / 2); I.add(bws.group);
+  const sl = bws.rig; setFace(sl, { lid: 1, mouth: 'o' });
   const izz = FX.zzz(); izz.position.set(2.0, 1.4, -1.6); I.add(izz); I.reg(izz);
   const shelf = P.shelfWithJars(4, 1.6); at(shelf, -3.6, 0, 0.5, Math.PI / 2); I.add(shelf);
   for (let i = 0; i < 3; i++) { const p = P.copperPot(0.8); at(p, -2.6 + i * 0.5, 2.3, -2.9); I.add(p); }
@@ -89,7 +87,10 @@ export function gong(ctx) {
   shed.add(mesh(G('box', 0.15, 0.15, 0.05), M(0xffd890, { emissive: 0xffa040, ei: 0.4 }), 0, 1.8, 0.71, { cast: false }));
   at(shed, pitX, 0, -0.75); slab.add(shed);
   const cot = P.tudorHouse({ seed: 21, floors: 2, w: 5, d: 4 }); at(cot, -4, 0, -3.0, 0); slab.add(cot);
-  const ladder = P.ladder(3.6); ladder.position.set(pitX - 0.9, -3.4, -0.5); ladder.rotation.z = 0.15; slab.add(ladder);
+  // ladder stands in the open shaft: feet on the pit floor, top leaning on the back wall, clear of the side bricks
+  const LADX = 0.9, LADZ0 = -0.35, LADA = 0.165, LADY0 = -3.46;
+  const ladder = P.ladder(3.9); ladder.position.set(LADX, LADY0, LADZ0); ladder.rotation.x = -LADA; slab.add(ladder);
+  const ladderZ = (y) => LADZ0 - (y - LADY0) * Math.tan(LADA);
   const gf2 = C.gongFarmer(); slab.add(gf2.root);
   const lan2 = new THREE.PointLight(0xffa850, 6, 7, 1.8); X.add(lan2);
   X.add(new THREE.AmbientLight(0x3a4a7a, 0.5));
@@ -101,8 +102,9 @@ export function gong(ctx) {
     { a: 10, b: 15, cam: (u) => ({ pos: V(lerp(-1.4, 1.6, u), lerp(1.3, 1.5, u), lerp(28.2, 27.4, u)), look: V(0.6, 1.25, 24.8), fov: 32 }) },
   ];
   const shotsE = [
-    { a: 45, b: 57, cam: path([[6, 3, 32], [4.6, 2.2, 29], [4.0, 1.8, 27.4]], [[1.6, 1, 24], [1.6, 1, 24.2], [1.4, 1.2, 24.6]], 34) },
-    { a: 57, b: 65, cam: (u) => ({ pos: V(0.95, 1.66, lerp(26.2, 25.6, u)), look: V(0.9, 1.62, 24.4), fov: 30, shake: 0.006 }) },
+    { a: 45, b: 57, cam: path([[3.3, 1.9, 27.8], [2.9, 1.8, 27.1], [2.5, 1.7, 26.6]], [[1.4, 1.0, 24.6], [1.4, 1.05, 24.6], [1.3, 1.2, 24.6]], 36) },
+    // close-up: starts already near him with a clear line of sight, then pushes in
+    { a: 57, b: 65, cam: (u) => ({ pos: V(lerp(1.35, 0.98, u), 1.68, lerp(26.9, 25.65, u)), look: V(0.9, 1.62, 24.4), fov: 30, shake: 0.005 }) },
   ];
 
   return {
@@ -126,15 +128,34 @@ export function gong(ctx) {
         bubbles.position.y = -3.43 + lvl - 0.2;
         rest(gf2);
         // farmer: arrives (33..36), climbs down (36..40), reacts (41.6)
-        let fx = pitX - 3.5, fy = 0, fry = Math.PI / 2;
+        let fx = pitX - 3.5, fy = 0, fz = -0.3, fry = Math.PI / 2;
         if (lt < 33) { gf2.root.visible = false; }
         else {
           gf2.root.visible = true;
-          if (lt < 36) { fx = lerp(-6, pitX - 1.6, ease.out((lt - 33) / 3)); walk(gf2, lt * 5, 0.8, { heavy: 0.5 }); gf2.armL.sh.rotation.x = -0.4; }
-          else if (lt < 40) { const k = ease.inOut((lt - 36) / 4); fx = pitX - 0.95; fy = lerp(0, -3.4 + lvl + 0.1, k); fry = Math.PI; const c = Math.sin(lt * 6); gf2.armR.sh.rotation.x = -2.6 + c * 0.3; gf2.armL.sh.rotation.x = -2.6 - c * 0.3; gf2.legL.hip.rotation.x = -0.6 * Math.max(0, c); gf2.legR.hip.rotation.x = -0.6 * Math.max(0, -c); gf2.legL.knee.rotation.x = Math.max(0, c); gf2.legR.knee.rotation.x = Math.max(0, -c); }
-          else { fx = pitX - 0.6; fy = -3.4 + lvl + 0.05; fry = 0.3; gf2.armR.sh.rotation.x = -1.2 + Math.sin(lt * 3) * 0.4; gf2.chest.rotation.x = 0.3; }
+          gf2.props.shovel.visible = lt < 36 || lt >= 40;
+          if (lt < 36) { const u = ease.out((lt - 33) / 3); fx = lerp(-6, -0.25, u); walkDist(gf2, u * 5.75, 0.8, { heavy: 0.4 }); gf2.armL.sh.rotation.x = -0.4; fz = -0.3; }
+          else if (lt < 40) {
+            // face the ladder and climb down rung by rung, hands on the rails
+            const k = ease.inOut((lt - 36) / 4), step = 0.35;
+            const yTarget = LADY0 + lvl + 0.05 - (LADY0 + 0.0);
+            const yLin = lerp(0.0, -3.46 + lvl + 0.02, k);
+            const rung = Math.floor(-yLin / step), fr = (-yLin / step) - rung;
+            fy = -(rung + ss(0.3, 0.9, fr)) * step; fy = Math.max(fy, -3.46 + lvl + 0.02);
+            fx = LADX; fz = ladderZ(fy + 0.5) + 0.42; fry = Math.PI;
+            const c = rung % 2 ? 1 : -1;
+            gf2.legL.hip.rotation.x = c > 0 ? -0.9 * (1 - fr) : -0.2; gf2.legL.knee.rotation.x = c > 0 ? 1.2 * (1 - fr) : 0.25;
+            gf2.legR.hip.rotation.x = c < 0 ? -0.9 * (1 - fr) : -0.2; gf2.legR.knee.rotation.x = c < 0 ? 1.2 * (1 - fr) : 0.25;
+            gf2.chest.rotation.x = 0.12;
+            gf2.root.position.set(fx, fy, fz); gf2.root.rotation.y = fry;
+            const hy1 = fy + 1.5 + (c > 0 ? 0.15 : 0), hy2 = fy + 1.5 + (c < 0 ? 0.15 : 0);
+            const slabW = slab.localToWorld.bind(slab);
+            reachArm(gf2, 'L', slabW(V(LADX + 0.22, hy1, ladderZ(hy1) + 0.04)), [0.6, -0.6, 0.6]);
+            reachArm(gf2, 'R', slabW(V(LADX - 0.22, hy2, ladderZ(hy2) + 0.04)), [-0.6, -0.6, 0.6]);
+            setGrip(gf2, 'L', 1); setGrip(gf2, 'R', 1);
+          }
+          else { fx = LADX + 0.55; fy = -3.46 + lvl + 0.02; fz = -0.35; fry = 0.3; const sw = Math.sin(lt * 3); gf2.armR.sh.rotation.x = -1.1 - sw * 0.4; gf2.armL.sh.rotation.x = -0.9 - sw * 0.3; gf2.armL.el.rotation.x = -0.8; gf2.chest.rotation.x = 0.3 + sw * 0.1; gf2.props.shovel.rotation.x = -1.1; }
         }
-        gf2.root.position.set(fx, fy, -0.3); gf2.root.rotation.y = fry;
+        gf2.root.position.set(fx, fy, fz); gf2.root.rotation.y = fry;
         const disg = ss(41.4, 41.7, lt);
         setFace(gf2, { lid: disg * 0.7, brow: disg * 0.8, mouth: disg > 0.5 ? 'frown' : 'flat' });
         gf2.head.rotation.x = -disg * 0.25; gf2.head.rotation.y = disg * 0.5;

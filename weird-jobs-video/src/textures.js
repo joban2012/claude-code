@@ -151,6 +151,46 @@ export function buildTextures() {
     return [0.2, 0.35, 0.4, h, 0.05];
   }, { normalStrength: 4 });
 
+  // Revision 1: garden set
+  gen('leaves', 512, (u, v) => {
+    const vo = voronoi(u, v, 26, 21), vo2 = voronoi(u + 0.37, v + 0.11, 40, 33);
+    const leaf = Math.pow(clamp(1 - vo.d1 * 2.2), 0.6), leaf2 = Math.pow(clamp(1 - vo2.d1 * 2.4), 0.6);
+    const n = tfbm(u * 12, v * 12, 12, 3);
+    const t = hashId(vo.id), h = Math.max(leaf, leaf2 * 0.85);
+    const g = 0.28 + t * 0.14 + n * 0.1 + h * 0.12;
+    return [g * 0.55, g, g * 0.42, h * 0.9 + n * 0.1, 0.8 - h * 0.25];
+  }, { normalStrength: 3 });
+  gen('gravel', 512, (u, v) => {
+    const vo = voronoi(u, v, 48, 17);
+    const e = clamp(vo.edge * 9);
+    const t = hashId(vo.id);
+    const c = 0.55 + t * 0.25;
+    return [c * (0.95 + t * 0.08), c * 0.92, c * 0.84, Math.sqrt(e) * 0.8, 0.9];
+  }, { normalStrength: 2.5 });
+  // Revision 1: textile set
+  gen('linen', 256, (u, v) => {
+    const wx = Math.sin(u * 128 * Math.PI * 2) * 0.5 + 0.5, wy = Math.sin(v * 128 * Math.PI * 2) * 0.5 + 0.5;
+    const slub = tfbm(u * 40, v * 3, 40, 2), n = tfbm(u * 16, v * 16, 16, 3);
+    const c = 0.86 + n * 0.08 - slub * 0.05;
+    return [c, c * 0.98, c * 0.93, (wx * 0.5 + wy * 0.5) * 0.35 + slub * 0.3, 0.92];
+  }, { normalStrength: 1.0 });
+  gen('wool', 256, (u, v) => {
+    const k = 48, x = (u * k) % 1, y = (v * k * 1.4) % 1;
+    const vstitch = Math.abs(Math.abs(x - 0.5) * 2 - y);
+    const st = 1 - Math.min(1, vstitch * 2.2);
+    const n = tfbm(u * 24, v * 24, 24, 4), fuzz = tfbm(u * 160, v * 160, 160, 2);
+    const c = 0.8 + n * 0.12 + fuzz * 0.08;
+    return [c, c, c, st * 0.6 + fuzz * 0.3, 0.98];
+  }, { normalStrength: 1.6 });
+  gen('cloth', 512, (u, v) => {
+    // draped folds running mostly vertically + fine weave
+    const f = Math.sin((u * 7 + tfbm(u * 3, v * 2, 3, 3) * 1.6) * Math.PI * 2) * 0.5 + 0.5;
+    const f2 = Math.sin((u * 17 + v * 2 + tfbm(u * 6, v * 4, 6, 2)) * Math.PI * 2) * 0.5 + 0.5;
+    const weave = (Math.sin(u * 256 * Math.PI) * Math.sin(v * 256 * Math.PI)) * 0.5 + 0.5;
+    const n = tfbm(u * 20, v * 20, 20, 3);
+    const c = 0.82 + n * 0.08 + (f - 0.5) * 0.1;
+    return [c, c, c, f * 0.7 + f2 * 0.25 + weave * 0.1, 0.94];
+  }, { normalStrength: 2.2 });
   gen('fabric', 256, (u, v) => {
     const w = (Math.sin(u * 256 * Math.PI) * Math.sin(v * 256 * Math.PI)) * 0.5 + 0.5;
     const n = tfbm(u * 16, v * 16, 16, 3);

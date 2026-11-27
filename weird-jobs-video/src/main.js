@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { VIDEO, SCENES, TITLES, COUNTER, FINAL_TEXT, STYLE } from '../config.js';
+import { VIDEO, SCENES, TITLES, COUNTER, FINAL_TEXT, STYLE, END_CARD } from '../config.js';
 import { buildTextures } from './textures.js';
 import { clamp, ss, ease, inv } from './util.js';
 import * as S from './scenes.js';
@@ -142,6 +142,46 @@ function makeFinal() { finalCard = canvasPlane(1920, 300, (x, w, h) => {
   x.shadowBlur = 0; x.fillStyle = 'rgba(232,192,102,0.8)'; x.fillRect(w / 2 - 160, h / 2 + 72, 320, 3);
 }); }
 
+// End card: gold title (same style as title cards) + three icon buttons that pop in.
+let endTitle, endIcons = [];
+function makeEndCard() {
+  endTitle = canvasPlane(1700, 300, (x, w, h) => {
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    const gr = x.createLinearGradient(0, 40, 0, 260); gr.addColorStop(0, '#fff4cf'); gr.addColorStop(0.55, STYLE.gold); gr.addColorStop(1, '#b8862e');
+    x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = 22;
+    x.font = `900 84px "${STYLE.titleFont}"`; x.fillStyle = gr; x.fillText(END_CARD.line1.toUpperCase(), w / 2, 95);
+    x.font = `700 58px "${STYLE.titleFont}"`; x.fillStyle = '#efe2bf'; x.fillText(END_CARD.line2.toUpperCase(), w / 2, 200);
+    x.shadowBlur = 0; x.fillStyle = 'rgba(232,192,102,0.85)'; x.fillRect(w / 2 - 180, 262, 360, 3);
+  });
+  endTitle.position.set(0, 170, 0);
+  const draw = [
+    (x) => { // bell
+      x.beginPath(); x.moveTo(-34, 22); x.quadraticCurveTo(-30, -34, 0, -38); x.quadraticCurveTo(30, -34, 34, 22); x.lineTo(42, 32); x.lineTo(-42, 32); x.closePath(); x.fill();
+      x.beginPath(); x.arc(0, 42, 10, 0, Math.PI * 2); x.fill(); x.beginPath(); x.arc(0, -42, 7, 0, Math.PI * 2); x.fill();
+    },
+    (x) => { // thumbs up
+      x.beginPath(); x.roundRect(-46, -6, 22, 52, 5); x.fill();
+      x.beginPath(); x.moveTo(-18, -6); x.lineTo(2, -44); x.quadraticCurveTo(16, -50, 16, -34); x.lineTo(10, -10); x.lineTo(40, -10); x.quadraticCurveTo(52, -8, 48, 6); x.lineTo(38, 40); x.quadraticCurveTo(34, 48, 24, 46); x.lineTo(-18, 46); x.closePath(); x.fill();
+    },
+    (x) => { // speech bubble with dots
+      x.beginPath(); x.roundRect(-50, -40, 100, 66, 16); x.fill(); x.beginPath(); x.moveTo(-20, 24); x.lineTo(-32, 48); x.lineTo(2, 24); x.closePath(); x.fill();
+      x.fillStyle = '#2a1a0a'; for (const dx of [-24, 0, 24]) { x.beginPath(); x.arc(dx, -7, 7, 0, Math.PI * 2); x.fill(); }
+    },
+  ];
+  END_CARD.icons.forEach((label, i) => {
+    const pl = canvasPlane(360, 260, (x, w, h) => {
+      x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 18;
+      const bg = i === 0 ? '#b8231e' : 'rgba(20,14,8,0.78)';
+      x.fillStyle = bg; x.beginPath(); x.roundRect(30, 20, w - 60, 150, 28); x.fill();
+      x.shadowBlur = 0; x.strokeStyle = STYLE.gold; x.lineWidth = 3; x.stroke();
+      x.save(); x.translate(w / 2, 95); x.fillStyle = i === 0 ? '#fff6e8' : STYLE.gold; draw[i](x); x.restore();
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 40px "${STYLE.titleFont}"`; x.fillStyle = '#fbf3de'; x.shadowColor = 'rgba(0,0,0,0.7)'; x.shadowBlur = 10;
+      x.fillText(label, w / 2, 215);
+    });
+    pl.position.set((i - 1) * 420, -170, 0); endIcons.push(pl);
+  });
+}
+
 // ---------- Scenes ----------
 const built = new Map();
 function getScene(i) {
@@ -156,6 +196,18 @@ function getScene(i) {
 
 function activeIndex(t) { for (let i = 0; i < SCENES.length; i++) if (t >= SCENES[i].start && t < SCENES[i].end) return i; return SCENES.length - 1; }
 
+// Emissive cap: collected once per scene graph, clamped every frame (scenes animate intensities).
+const EMISSIVE_CAP = 1.7;
+const capCache = new WeakMap();
+function capEmissive(scene) {
+  let mats = capCache.get(scene);
+  if (!mats) {
+    const set = new Set();
+    scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.emissive !== undefined && 'emissiveIntensity' in m) set.add(m); });
+    mats = [...set]; capCache.set(scene, mats);
+  }
+  for (const m of mats) if (m.emissiveIntensity > EMISSIVE_CAP) m.emissiveIntensity = EMISSIVE_CAP;
+}
 const defaultPost = { bloom: 0.5, radius: 0.5, threshold: 0.85, vignette: 0.35, grain: 0.035, sat: 1.05, contrast: 1.05, tint: [1, 1, 1], lift: [0, 0, 0], exposure: 1, letterbox: 0 };
 
 window.renderFrame = (t) => {
@@ -170,8 +222,11 @@ window.renderFrame = (t) => {
     r = { ...r, scene: r2.scene ?? s2.scene, camera: r2.camera ?? s2.camera, hideHud: r.hideHud };
   }
   renderPass.scene = r.scene ?? s.scene; renderPass.camera = r.camera ?? s.camera;
-  bloom.strength = p.bloom; bloom.radius = p.radius; bloom.threshold = p.threshold;
-  renderer.toneMappingExposure = p.exposure;
+  // Revision 1: global light discipline — bloom about a third as strong, only true highlights glow,
+  // slightly lower exposure, and every emissive surface capped so nothing floods the frame.
+  bloom.strength = p.bloom * 0.33; bloom.radius = Math.min(p.radius, 0.4); bloom.threshold = Math.max(p.threshold, 0.94);
+  renderer.toneMappingExposure = p.exposure * 0.86;
+  capEmissive(r.scene ?? s.scene);
   const u = grade.uniforms;
   u.time.value = t; u.vignette.value = p.vignette; u.grain.value = p.grain; u.sat.value = p.sat; u.contrast.value = p.contrast;
   u.tint.value.set(...p.tint); u.lift.value.set(...p.lift); u.letterbox.value = p.letterbox; u.flash.value = r.flash ?? 0;
@@ -197,8 +252,13 @@ window.renderFrame = (t) => {
     const ticking = COUNTER.keys.some(([kt], idx) => idx < COUNTER.keys.length - 1 && COUNTER.keys[idx][1] !== COUNTER.keys[idx + 1][1] && t >= kt && t < COUNTER.keys[idx + 1][0]);
     yearChip.scale.setScalar(ticking ? 1.06 : 1);
   }
-  const fa = ss(FINAL_TEXT.start + 0.3, FINAL_TEXT.start + 1.3, t);
+  const fa = ss(FINAL_TEXT.start + 0.3, FINAL_TEXT.start + 1.3, t) * (1 - ss(FINAL_TEXT.end - 0.4, FINAL_TEXT.end, t));
   finalCard.visible = fa > 0.001; finalCard.material.opacity = fa; finalCard.scale.setScalar(0.96 + 0.04 * ease.out(fa));
+  if (endTitle) {
+    const e0 = END_CARD.start, out = 1 - ss(END_CARD.end - 0.6, END_CARD.end, t);
+    const ta = ss(e0, e0 + 0.8, t) * out; endTitle.visible = ta > 0.001; endTitle.material.opacity = ta; endTitle.position.y = 170 + (1 - ease.out(clamp((t - e0) / 0.8))) * -40;
+    endIcons.forEach((pl, i) => { const t0 = e0 + 0.75 + i * 0.25, k = clamp((t - t0) / 0.45); pl.visible = k > 0 && out > 0.001; pl.material.opacity = Math.min(1, k * 2) * out; const pulse = t > t0 + 0.6 ? 1 + 0.035 * Math.sin((t - t0) * 4 + i) : 1; pl.scale.setScalar(Math.max(0.001, ease.outBack(k)) * pulse); });
+  }
   renderer.autoClear = false; renderer.clearDepth(); renderer.render(hud, hudCam); renderer.autoClear = true;
 };
 
@@ -215,7 +275,7 @@ window.grabFrame = (q = 0.94) => renderer.domElement.toDataURL('image/jpeg', q);
   // Redraw HUD canvases now that fonts are present.
   buildTextures();
   await S.preload();
-  titleCards = TITLES.map(titleCard); makeFinal();
+  titleCards = TITLES.map(titleCard); makeFinal(); makeEndCard();
   window.ready = true;
   if (qs.get('play')) { const t0 = performance.now(), st = +qs.get('play'); const loop = () => { window.renderFrame(st + (performance.now() - t0) / 1000); requestAnimationFrame(loop); }; loop(); }
   else if (qs.get('t')) window.renderFrame(+qs.get('t'));

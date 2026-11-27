@@ -4,6 +4,16 @@ import { base, sun, hemi, runShots, path, V, room, ground, surround, P, FX, M, G
 import * as C from './cast.js';
 import { makeLeech, leechWiggle, makeSheep, makeBird, flap, lookAtWorld } from '../characters.js';
 
+// Keep a leech inside a jar: circle within the inner radius minus half its length, tangent heading.
+function inJar(l, jar, t, i, n) {
+  const inr = jar.userData.inner; const half = 0.3 * l.scale.x / 2 + 0.012;
+  const R = Math.max(0.01, inr.r - half - 0.006), a = t * (0.35 + i * 0.07) + (i / n) * Math.PI * 2;
+  l.position.set(Math.cos(a) * R * 0.8, inr.y0 + 0.02 + ((i * 0.37 + Math.sin(t * 0.5 + i) * 0.15 + 0.15) % 1) * (inr.y1 - inr.y0 - 0.05), Math.sin(a) * R * 0.8);
+  l.rotation.set(0, Math.atan2(-Math.sin(a), Math.cos(a)), 0);
+  l.position.addScaledVector(new THREE.Vector3(0, 0, -half).applyEuler(l.rotation), 1); // centre the body on the path
+  leechWiggle(l, t + i * 0.4, 0.8, 'swim');
+}
+
 export function leech(ctx) {
   // ===== Countryside =====
   const A = base(ctx, { fog: 0xc8dcea, fogDensity: 0.0026, env: 0.5 });
@@ -37,8 +47,10 @@ export function leech(ctx) {
   const farmer = C.everyman(); A.add(farmer.root);
   // collector
   const lc = C.leechCollector(); A.add(lc.root);
-  const jarLeeches = []; for (let i = 0; i < 4; i++) { const l = makeLeech(); l.scale.setScalar(0.9); lc.props.jar.add(l); l.position.set(-0.05 + i * 0.03, 0.1 + i * 0.03, -0.05); jarLeeches.push(l); }
-  const legLeeches = []; for (let i = 0; i < 4; i++) { const l = makeLeech(); l.scale.setScalar(1.1); (i % 2 ? lc.legL : lc.legR).knee.add(l); l.position.set((i % 2 ? 1 : -1) * 0.02, -0.1 - i * 0.04, 0.065); l.rotation.x = Math.PI / 2; legLeeches.push(l); }
+  // the collector's jar: real glass + water; leeches confined to its inner volume
+  lc.props.jar.parent.remove(lc.props.jar); const cjar = P.leechJar(1.2); lc.armL.hand.add(cjar); cjar.position.set(0, -0.12, 0.06); lc.props.jar = cjar;
+  const jarLeeches = []; for (let i = 0; i < 4; i++) { const l = makeLeech(); l.scale.setScalar(0.33); cjar.add(l); jarLeeches.push(l); }
+  const legLeeches = []; for (let i = 0; i < 4; i++) { const l = makeLeech(); l.scale.setScalar(0.4); (i % 2 ? lc.legL : lc.legR).knee.add(l); l.position.set((i % 2 ? 1 : -1) * 0.02, -0.08 - i * 0.045, 0.064); l.rotation.set(Math.PI / 2 + 0.2, 0, (i % 2 ? 0.3 : -0.3)); legLeeches.push(l); }
   const ex = FX.textSprite('!', { color: '#ff5050', size: 140 }); A.add(ex);
 
   // ===== Doctor's room =====
@@ -48,8 +60,8 @@ export function leech(ctx) {
   const sh2 = P.shelfWithJars(9, 2.0); at(sh2, 2.0, 0, -2.3); D.add(sh2);
   const desk = P.table(2.0, 1.0, 0.8); at(desk, 0.3, 0, -0.6); D.add(desk);
   for (let i = 0; i < 4; i++) { const bk = P.book([0x7a2020, 0x204a2a, 0x2a2a5a, 0x6a4a20][i]); bk.rotation.z = Math.PI / 2; bk.position.set(-0.4, 0.86 + i * 0.05, -0.8); D.add(bk); }
-  const dj = P.jar(0x3a4a2a, 1.3); dj.position.set(0.5, 0.84, -0.6); D.add(dj);
-  const djL = []; for (let i = 0; i < 5; i++) { const l = makeLeech(); dj.add(l); l.position.set(-0.06 + i * 0.03, 0.08 + (i % 3) * 0.05, 0); djL.push(l); }
+  const dj = P.leechJar(1.3); dj.position.set(0.5, 0.84, -0.6); D.add(dj);
+  const djL = []; for (let i = 0; i < 5; i++) { const l = makeLeech(); l.scale.setScalar(0.33); dj.add(l); djL.push(l); }
   const bowl = mesh(lathe2(), M(0xe8e4dc, { rough: 0.3 }), -0.2, 0.84, -0.3); D.add(bowl);
   const cds = [P.candle(3), P.candle(3), P.candle(3)]; cds.forEach((c, i) => { c.position.set(-0.7 + i * 0.25, 0.84, -0.95); D.add(c); });
   const doc = C.doctor(); at(doc.root, 0.9, 0, -0.1, -0.9); D.add(doc.root);
@@ -63,16 +75,23 @@ export function leech(ctx) {
   // ===== Underwater =====
   const U = base(ctx, { fog: 0x2e7468, fogDensity: 0.085, env: 0.35 });
   U.scene.background = new THREE.Color(0x2e7468);
-  U.add(ground(60, 60, 'soil', 10, 0x6a6a4a));
-  const surf = mesh(G('plane', 80, 80), new THREE.MeshStandardMaterial({ color: 0x6ac0b0, emissive: 0x4a9a8a, emissiveIntensity: 0.8, side: THREE.BackSide, transparent: true, opacity: 0.9 }), 0, 5, 0, { rx: -Math.PI / 2, cast: false }); U.add(surf);
-  const shafts = FX.lightShafts(8, { len: 6, spread: 12, opacity: 0.025, color: 0xbfffe8 }); shafts.scale.set(0.5, 1, 0.5); shafts.position.y = 2.4; U.add(shafts); U.reg(shafts);
-  for (let i = 0; i < 14; i++) { const rk = P.rock(i + 50, 0.3 + (i % 4) * 0.25); rk.position.set(Math.cos(i * 1.7) * (2 + i * 0.4), 0.05, Math.sin(i * 1.7) * (2 + i * 0.4) - 2); U.add(rk); }
-  const weeds = [];
-  for (let i = 0; i < 40; i++) { const w = new THREE.Group(); const h = 1 + (i % 5) * 0.5; for (let k = 0; k < 6; k++) w.add(mesh(G('cap', 0.03, h / 6, 4, 6), M(0x3a7a3a, { rough: 0.6 }), 0, k * h / 6, 0, { cast: false })); w.position.set(Math.cos(i * 2.3) * (1 + i * 0.25), 0, Math.sin(i * 2.3) * (1 + i * 0.25) - 2); U.add(w); weeds.push(w); }
-  const swim = []; for (let i = 0; i < 9; i++) { const l = makeLeech(); l.scale.setScalar(2.2); U.add(l); swim.push(l); }
-  const bub = FX.particles({ count: 120, box: [8, 5, 8], center: [0, 0, -1], mode: 'rise', color: 0xe0fff8, size: 0.05, opacity: 0.7, seed: 6, speed: 0.4 }); U.add(bub); U.reg(bub);
-  const motes = FX.particles({ count: 200, box: [10, 4, 10], center: [0, 2, -1], mode: 'drift', color: 0xbfe8c8, size: 0.02, opacity: 0.6, seed: 7 }); U.add(motes); U.reg(motes);
-  const caust = new THREE.DirectionalLight(0xa8ffe8, 1.6); caust.position.set(1, 6, 2); U.add(caust);
+  U.add(ground(80, 80, 'soil', 14, 0x7a6a4a));
+  U.add(P.lakeBed(14, 9));
+  const surf = mesh(G('plane', 80, 80), new THREE.MeshStandardMaterial({ color: 0x6ac0b0, emissive: 0x4a9a8a, emissiveIntensity: 0.6, side: THREE.BackSide, transparent: true, opacity: 0.9 }), 0, 5, 0, { rx: -Math.PI / 2, cast: false }); U.add(surf);
+  const shafts = FX.lightShafts(8, { len: 6, spread: 12, opacity: 0.014, color: 0xbfffe8 }); shafts.scale.set(0.5, 1, 0.5); shafts.position.y = 2.4; U.add(shafts); U.reg(shafts);
+  for (let i = 0; i < 14; i++) { const rk = P.mossyRock(i + 50, 0.3 + (i % 4) * 0.22); rk.position.set(Math.cos(i * 1.7) * (2 + i * 0.4), 0.05, Math.sin(i * 1.7) * (2 + i * 0.4) - 2); U.add(rk); }
+  U.reg(U.add(P.eelgrass(70, 9, 3)));
+  U.reg(U.add(P.pondweed(16, 8, 5, 'pondweed')));
+  U.reg(U.add(P.pondweed(14, 8, 15, 'waterweed')));
+  U.reg(U.add(P.lilies(12, 5, 8, 7)));
+  U.reg(U.add(P.fishSchool(12, 11)));
+  const swim = []; for (let i = 0; i < 7; i++) { const l = makeLeech(); l.scale.setScalar(0.85); U.add(l); swim.push(l); }
+  const heroL = makeLeech(); heroL.scale.setScalar(1.25); U.add(heroL);
+  const heroL2 = makeLeech(); heroL2.scale.setScalar(0.8); U.add(heroL2);
+  const crawl = makeLeech(); crawl.scale.setScalar(0.8); crawl.position.set(0.6, 0.02, -0.2); crawl.rotation.y = 0.6; U.add(crawl);
+  const bub = FX.particles({ count: 140, box: [8, 5, 8], center: [0, 0, -1], mode: 'rise', color: 0xe0fff8, size: 0.04, opacity: 0.55, seed: 6, speed: 0.4 }); U.add(bub); U.reg(bub);
+  const motes = FX.particles({ count: 320, box: [10, 4, 10], center: [0, 2, -1], mode: 'drift', color: 0xbfe8c8, size: 0.02, opacity: 0.6, seed: 7 }); U.add(motes); U.reg(motes);
+  const caust = new THREE.DirectionalLight(0xa8ffe8, 1.2); caust.position.set(1, 6, 2); U.add(caust);
   hemi(U.scene, 0x8ae8d8, 0x2a3a30, 1.4);
 
   const shotsA = [
@@ -91,7 +110,7 @@ export function leech(ctx) {
     update(lt) {
       // ---------- doctor (13..27)
       if (lt >= 13 && lt < 27) {
-        D.tick(lt); djL.forEach((l, i) => leechWiggle(l, lt + i));
+        D.tick(lt); djL.forEach((l, i) => inJar(l, dj, lt, i, djL.length));
         cds.forEach((c, i) => (c.userData.fm.emissiveIntensity = 3 + Math.sin(lt * 11 + i) * 0.4));
         warm.intensity = 12 + Math.sin(lt * 9) * 0.8;
         rest(doc); doc.armR.sh.rotation.x = -0.9 - ss(17, 18, lt) * 0.3; doc.armR.el.rotation.x = -0.8; doc.chest.rotation.x = 0.15; lookAtWorld(doc, V(0.5, 0.95, -0.6), 0.8); setFace(doc, { lid: 0.25, brow: 0.3, mouth: 'flat' }); idle(doc, lt);
@@ -105,11 +124,17 @@ export function leech(ctx) {
       // ---------- underwater (27..42)
       if (lt >= 27 && lt < 42) {
         U.tick(lt);
-        weeds.forEach((w, i) => w.children.forEach((c, k) => { c.position.x = Math.sin(lt * 1.2 + i + k * 0.4) * 0.05 * k; }));
-        swim.forEach((l, i) => { const a = lt * 0.35 + i * 0.7; l.position.set(Math.cos(a) * (1.2 + i * 0.3), 0.6 + Math.sin(a * 1.3 + i) * 0.4 + i * 0.12, Math.sin(a) * (1.2 + i * 0.3) - 1.5); l.rotation.y = -a; leechWiggle(l, lt * 1.6 + i, 1.5); });
-        const u = ease.inOut(clamp((lt - 27) / 15));
-        const pos = lt < 28.2 ? V(0, lerp(7, 4.4, ease.out((lt - 27) / 1.2)), 4) : V(Math.sin(u * 1.6) * 3.2, lerp(3.4, 1.0, u), lerp(4, 2.2, u));
-        U.camera.position.copy(pos); U.camera.lookAt(0, lerp(1.6, 0.6, u), -1.4);
+        swim.forEach((l, i) => { const a = lt * 0.25 + i * 0.9, R = 1.0 + i * 0.35; l.position.set(Math.cos(a) * R, 0.5 + Math.sin(a * 1.3 + i) * 0.3 + i * 0.14, Math.sin(a) * R - 1.5); l.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a)); leechWiggle(l, lt + i * 0.37, 1.2, 'swim'); });
+        leechWiggle(crawl, lt * 0.7, 1, 'inch'); crawl.position.set(0.6 + Math.sin(0.6) * ((lt * 0.04) % 0.6), 0.015, -0.2 + Math.cos(0.6) * ((lt * 0.04) % 0.6));
+        let pos, look;
+        if (lt < 35) { const u = ease.inOut(clamp((lt - 27) / 8)); pos = lt < 28.2 ? V(0, lerp(7, 4.4, ease.out((lt - 27) / 1.2)), 4) : V(Math.sin(u * 1.2) * 3.0, lerp(3.4, 1.4, u), lerp(4, 2.8, u)); look = V(0, lerp(1.6, 0.9, u), -1.4); }
+        else { const u = ease.inOut(clamp((lt - 35) / 7)); pos = V(lerp(1.2, 0.4, u), lerp(1.0, 0.7, u), lerp(2.4, 1.6, u)); look = V(lerp(0.2, -0.2, u), 0.75, 0.2); }
+        U.camera.position.copy(pos); U.camera.lookAt(look);
+        // hero leeches: swim right across the close shot with a clear body wave; second one crosses behind
+        const hk = clamp((lt - 35) / 7);
+        heroL.position.set(lerp(1.4, -1.2, hk), 0.8 + Math.sin(lt * 1.3) * 0.05, 0.85); heroL.rotation.y = -Math.PI / 2; leechWiggle(heroL, lt * 1.1, 1.3, 'swim');
+        heroL2.position.set(lerp(-1.8, 1.6, clamp((lt - 36) / 6)), 0.6, -0.5); heroL2.rotation.y = Math.PI / 2; leechWiggle(heroL2, lt * 1.1 + 0.5, 1.2, 'swim');
+        heroL.visible = heroL2.visible = lt >= 35;
         if (U.camera.fov !== 42) { U.camera.fov = 42; U.camera.updateProjectionMatrix(); }
         return { scene: U.scene, camera: U.camera, fade: Math.max(1 - ss(27, 27.2, lt), ss(41.6, 42, lt)), flash: lt > 27 && lt < 27.25 ? 0.4 : 0, post: { bloom: 0.8, threshold: 0.6, vignette: 0.55, tint: [0.85, 1.05, 1.02], sat: 1.05 } };
       }
@@ -119,8 +144,8 @@ export function leech(ctx) {
       birds.forEach((b, i) => { const a = lt * 0.15 + i; b.position.set(Math.cos(a) * 30, 14 + i, Math.sin(a) * 30 - 10); b.rotation.y = -a; flap(b, lt + i); });
       sheep.forEach((s, i) => { s.rotation.y += 0; s.children[9].position.y = 0.5 + Math.sin(lt * 2 + i) * 0.03; });
       rest(farmer); at(farmer.root, 14, 0, 4.5, 0.6); farmer.chest.rotation.x = 0.5 + Math.sin(lt * 2) * 0.15; farmer.armR.sh.rotation.x = -1.2 + Math.sin(lt * 2) * 0.4; setFace(farmer, { mouth: 'smile' });
-      jarLeeches.forEach((l, i) => leechWiggle(l, lt + i));
-      legLeeches.forEach((l, i) => { l.visible = lt > 44 + i * 0.9 && lt < 50 + i; leechWiggle(l, lt + i, 0.6); });
+      jarLeeches.forEach((l, i) => inJar(l, cjar, lt, i, jarLeeches.length));
+      legLeeches.forEach((l, i) => { l.visible = lt > 44 + i * 0.9 && lt < 50 + i; leechWiggle(l, lt * 0.6 + i, 0.5, 'inch'); });
       rest(lc);
       if (lt < 13) {
         at(lc.root, 2.4, 0, 2.9, -0.3);

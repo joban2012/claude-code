@@ -12,14 +12,16 @@ no empty space and no visible map edge ("void") — every scene must fill to the
 - `render.mjs` — `--stills t1,t2 --w 1280` for previews (out/stills), or full video with `--w --fps --workers --from --to`.
   Run with `NODE_PATH=$(npm root -g)`.
 
-## Status (2026-11-27)
-- All 9 scenes built and previewed; audio built (out/audio.wav, music.wav, sfx.wav).
-- User wants a non-4K review draft first, will give fix/add/remove notes, then final 4K 60 fps.
-- Draft render running detached: `./draft.sh` (1280x720 @ 24 fps, per-scene files in out/draft/sceneN.mp4,
-  full file out/draft/weird-jobs-draft-720p.mp4, progress in out/draft/log.txt and out/progress.txt).
-  If it stopped, rerun `nohup setsid ./draft.sh &` — finished scenes are skipped.
-- Send each finished scene to the user (SendUserFile), then the full draft. Then wait for notes.
-- Final 4K: `node render.mjs --w 3840 --fps 60` (≈13 s/frame here; offer GPU-machine run with --gpu).
+## Status (2026-11-27, revision 1 in progress)
+- User sent revision notes: notes/revision-1.md (authoritative checklist). Draft v1 delivered earlier.
+- Done: global lighting caps (main.js capEmissive, bloom x0.33, exposure x0.86), new characters.js (layered clothes,
+  shoes, jointed hands + setGrip, legs under robes, plantFeet/walkDist, reachArm IK, realistic makeLeech, makePigeon),
+  props (gutters, steps, flower boxes, bench, pottedPlant, hangingSign, lanternPost, crateStack, woodPile, roastPig,
+  draped bed blanket, leechJar, eelgrass/pondweed/lilies/mossyRock/lakeBed/fishSchool), crowdLoops (collision-free).
+- Scenes revised + still-checked: S1 intro, S2 gong, S3 knocker, S4 leech.
+- Next: S5 groom (garden/fountain/castle, feet planted, legs), S6 turnspit, S7 pure, S8 lamp, S9 outro recaps,
+  NEW end card scene (6–8 s, extends total to ~532 s; update config VIDEO.total, SCENES, MUSIC, SFX, audio rebuild).
+- Then 1080p60 preview check, then 4K60 (very slow on this CPU box; ask user / GPU option).
 
 ## Scheduled continuation
 A one-shot scheduled task (trig_01FPS7spqP2r8oWMSHt21ec6) fires into this session at 18:52 local (10:52 UTC) to resume after the usage limit resets.

@@ -5,7 +5,7 @@ import { tex } from '../textures.js';
 import { rng, clamp, ss, ease, camPath, shake, lerp } from '../util.js';
 import * as P from '../props.js';
 import * as FX from '../fx.js';
-import { makeCharacter, rest, walk, idle, setFace } from '../characters.js';
+import { makeCharacter, rest, walk, walkDist, idle, setFace, setGrip, reachArm, plantFeet } from '../characters.js';
 
 export function base(ctx, o = {}) {
   const scene = new THREE.Scene();
@@ -94,17 +94,42 @@ export function townsfolk(seed, era = 'tudor') {
 }
 
 // A walker following a polyline path back and forth; update(t)
+// Stadium-shaped loop: out along one lane, back along a parallel lane. axis 'x' or 'z'.
+function stadium(a0, a1, l1, l2, axis) {
+  const r = Math.abs(l2 - l1) / 2, mid = (l1 + l2) / 2, sgn = Math.sign(l2 - l1) || 1, pts = [];
+  const P = (u, v) => (axis === 'x' ? new THREE.Vector3(u, 0, v) : new THREE.Vector3(v, 0, u));
+  const N = 24;
+  for (let i = 0; i <= N; i++) pts.push(P(lerp(a0 + r, a1 - r, i / N), l1));
+  for (let i = 1; i < 12; i++) { const a = (i / 12) * Math.PI; pts.push(P(a1 - r + Math.sin(a) * r, mid - sgn * Math.cos(a) * r)); }
+  for (let i = 0; i <= N; i++) pts.push(P(lerp(a1 - r, a0 + r, i / N), l2));
+  for (let i = 1; i < 12; i++) { const a = (i / 12) * Math.PI; pts.push(P(a0 + r - Math.sin(a) * r, mid + sgn * Math.cos(a) * r)); }
+  return new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+}
+// A walker on a closed curve; feet planted from the distance travelled (no sliding).
 export function walker(rig, pts, speed = 1.1, phase0 = 0) {
-  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), true, 'catmullrom', 0.3);
+  const curve = pts instanceof THREE.Curve ? pts : new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), true, 'centripetal', 0.3);
   const L = curve.getLength();
   rig.root.userData.update = (t) => {
-    const u = ((t * speed) / L + phase0) % 1;
-    const p = curve.getPointAt(u), q = curve.getPointAt((u + 0.002) % 1);
+    const dist = t * speed + phase0 * L;
+    const u = (dist / L) % 1;
+    const p = curve.getPointAt(u), q = curve.getPointAt((u + 0.003) % 1);
     rig.root.position.copy(p);
     rig.root.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
-    rest(rig); walk(rig, (t * speed + phase0 * 50) * 4.2, 0.9);
+    rest(rig); walkDist(rig, dist, 0.9);
   };
   return rig.root;
+}
+// Collision-free crowd: each loop holds n walkers at one shared speed, evenly spaced; loops never overlap.
+// loops: [{a0, a1, l1, l2, axis}] with lanes at least ~0.9 m from any other loop's lanes.
+export function crowdLoops(add, reg, loops, { perLoop = 3, era = 'tudor', seed = 1, speed = 1.05 } = {}) {
+  const out = [];
+  loops.forEach((lp, li) => {
+    const curve = stadium(lp.a0, lp.a1, lp.l1, lp.l2, lp.axis ?? 'x');
+    const sp = speed * (0.92 + ((li * 37) % 10) / 60);
+    const n = lp.n ?? perLoop;
+    for (let k = 0; k < n; k++) { const tf = townsfolk(seed + li * 17 + k, era); reg(add(walker(tf, curve, sp, k / n + li * 0.13))); out.push(tf); }
+  });
+  return out;
 }
 export function stander(rig, p, ry, act) {
   at(rig.root, ...p, ry);
@@ -190,7 +215,7 @@ export function medievalTown(seed = 1, o = {}) {
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; const s = P.stall([0xc02a2a, 0x2a5aa0, 0xd8a030, 0x3a8a4a][i % 4], i + 3); s.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9 + 4); s.rotation.y = -a - Math.PI / 2; g.add(s); }
   const well = grp(mesh(G('cyl', 1.1, 1.2, 0.9, 20), M(0x8a8478, { tex: ['stone', 2, 0.5] }), 0, 0.45, 0), mesh(G('cyl', 0.95, 0.95, 0.05, 20), M(0x223038, { rough: 0.1 }), 0, 0.8, 0));
   well.position.set(0, 0, 4); g.add(well);
-  for (let i = 0; i < 8; i++) { const b = P.barrel(1); b.position.set(-6 + r() * 2, 0, -10 - i * 7 + r()); g.add(b); }
+  for (let i = 0; i < 8; i++) { const b = P.barrel(1); b.position.set(-6.0 + r() * 0.5, 0, -22 - i * 6 + r()); g.add(b); }
   return { group: g, houses, chimneys, castle: cs, church: ch };
 }
 
@@ -251,7 +276,7 @@ export function room(w, d, h, o = {}) {
   return g;
 }
 
-export { P, FX, M, G, mesh, grp, at, bake, makeCharacter, rest, walk, idle, setFace, rng, clamp, ss, ease, lerp, tex };
+export { P, FX, M, G, mesh, grp, at, bake, makeCharacter, rest, walk, walkDist, idle, setFace, setGrip, reachArm, plantFeet, rng, clamp, ss, ease, lerp, tex };
 
 // ---------- World surround: no visible map edge ----------
 // Huge ground disc + rolling hill ring + mountain ring + instanced forest.

@@ -1,7 +1,7 @@
 // Edit this file to retime the film. All times are seconds on the master clock.
 // The engine and the audio builder both read it.
 
-export const VIDEO = { width: 3840, height: 2160, fps: 60, total: 525 };
+export const VIDEO = { width: 3840, height: 2160, fps: 60, total: 532 };
 
 export const STYLE = {
   titleFont: 'Cinzel',
@@ -22,6 +22,7 @@ export const SCENES = [
   { id: 'pure',      start: 365, end: 425, title: 'The Pure Finder' },
   { id: 'lamp',      start: 425, end: 480, title: 'The Lamplighter' },
   { id: 'outro',     start: 480, end: 525, title: 'Conclusion' },
+  { id: 'endcard',   start: 525, end: 532, title: 'End card' },
 ];
 
 // Job title cards (on-screen titles, not captions).
@@ -54,6 +55,9 @@ export const COUNTER = {
 
 export const FINAL_TEXT = { start: 521.0, end: 525, text: 'EVERY JOB HAD A PURPOSE.' };
 
+// Closing end card over the dimmed final shot.
+export const END_CARD = { start: 525.25, end: 532, line1: 'Subscribe, Like and Comment', line2: 'what I should make next', icons: ['SUBSCRIBE', 'LIKE', 'COMMENT'] };
+
 // Music: one cue per mood. The audio builder composes each from these settings.
 export const MUSIC = [
   { start: 0,   end: 38,  mood: 'whimsy',    key: 'D',  bpm: 100, gain: 0.55 },
@@ -67,6 +71,7 @@ export const MUSIC = [
   { start: 365, end: 425, mood: 'musichall', key: 'Bb', bpm: 116, gain: 0.5 },
   { start: 425, end: 480, mood: 'peaceful',  key: 'Eb', bpm: 68,  gain: 0.55 },
   { start: 480, end: 525, mood: 'finale',    key: 'D',  bpm: 80,  gain: 0.6 },
+  { start: 525, end: 532, mood: 'peaceful',  key: 'D',  bpm: 72,  gain: 0.45 },
 ];
 
 // Sound effects. name -> synthesized in audio/build-audio.mjs. gain 0..1, pan -1..1.
@@ -194,4 +199,9 @@ export const SFX = [
   { t: 480.0, name: 'ambCity', dur: 40, gain: 0.2 },
   { t: 509.0, name: 'whoosh', gain: 0.4 }, { t: 512.3, name: 'whoosh', gain: 0.4 }, { t: 515.6, name: 'whoosh', gain: 0.4 }, { t: 519.0, name: 'whoosh', gain: 0.4 },
   { t: 521.0, name: 'impactSoft', gain: 0.6 },
+  // End card
+  { t: 525.2, name: 'whooshSoft', gain: 0.45 },
+  { t: 525.6, name: 'shimmer', gain: 0.35 },
+  { t: 526.0, name: 'pop', gain: 0.45, pan: -0.4 }, { t: 526.25, name: 'pop', gain: 0.45 }, { t: 526.5, name: 'pop', gain: 0.45, pan: 0.4 },
+  { t: 527.2, name: 'ding', gain: 0.3 },
 ];
