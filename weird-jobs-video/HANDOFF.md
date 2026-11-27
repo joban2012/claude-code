@@ -28,7 +28,7 @@ no empty space and no visible map edge ("void") — every scene must fill to the
   script sentences (audio/narration.json) to detected pauses; places each script bracket at its video time, keeps each
   scene's narration inside its scene -> audio/vo/alignment.json. audio/vo_mix.py -> out/vo_track.wav + out/final_mix.wav
   (voice on top, music/SFX lowered + sidechain-ducked, loudnorm -15 LUFS). audio/captions.py -> ASS/SRT word-timed captions
-  (font audio/fonts/CaptionSans.ttf). ./finish.sh out/final1080p60 burns captions + mix per scene -> finalN.mp4 and full film.
+  (font audio/fonts/CaptionSans.ttf) + 13 big dramatic reveal captions (REVEALS in captions.py, font TitleSerif.ttf; skipped where title cards show). ./finish.sh out/final1080p60 burns captions + mix per scene -> finalN.mp4 and full film.
 
 ## Scheduled continuation
 A one-shot scheduled task (trig_01FPS7spqP2r8oWMSHt21ec6) fires into this session at 18:52 local (10:52 UTC) to resume after the usage limit resets.
